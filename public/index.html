@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>kiwitool proxy</title>
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <style>
+    :root {
+      --bg: #000; --surface: #191919; --surface-hover: #232323; --surface-press: #2e2e2e;
+      --text: #e1e1e1; --text-strong: #fff; --muted: #999; --border: #383838;
+      --accent-bg: #e1e1e1; --accent-text: #000; --radius: 11px;
+      color-scheme: dark;
+      font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+    body { font-size: 14.5px; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+    button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    [hidden] { display: none !important; }
+
+    .start {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 100%; max-width: 672px; margin: 0 auto; padding: 16px 16px 10vh;
+    }
+    .mascot { width: 150px; height: auto; margin-bottom: 14px; color: var(--text-strong); }
+    .mascot-body { fill: var(--bg); }
+    form { width: 100%; }
+    .input-box {
+      display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px;
+      border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--bg);
+    }
+    .input-box:focus-within { border-color: var(--text-strong); }
+    .input-box input {
+      flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none;
+      color: var(--text-strong); font: inherit; font-size: 14px;
+    }
+    .input-box input::placeholder { color: var(--muted); }
+
+    .bar {
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .bar form { flex: 1; }
+    .bar .input-box { height: 32px; background: var(--surface-press); border-color: transparent; }
+    .bar button {
+      height: 32px; padding: 0 12px; border-radius: 8px; background: var(--surface-press);
+      font-size: 13px; font-weight: 500; white-space: nowrap;
+    }
+    .bar button:hover { background: #3a3a3a; }
+
+    #view { flex: 1; width: 100%; border: 0; background: #fff; }
+    #status { padding: 14px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+    #status b { color: var(--text-strong); font-weight: 600; }
+    #status code {
+      display: block; margin-top: 8px; padding: 10px; border-radius: 8px;
+      background: var(--surface); color: #ff9b9b; font-size: 12px; text-align: left;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <div id="bar" class="bar" hidden>
+    <form id="bar-form" autocomplete="off" novalidate>
+      <div class="input-box">
+        <input id="bar-input" type="text" inputmode="url" aria-label="address" spellcheck="false" autocapitalize="off">
+      </div>
+    </form>
+    <button id="reload" type="button">reload</button>
+  </div>
+
+  <div id="start" class="start" hidden>
+    <svg class="mascot" viewBox="0 0 210 172" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M138 50C139 44 139 40 137 36"/>
+      <path d="M137 37C128 26 116 28 112 35C120 43 131 43 137 37Z"/>
+      <path d="M137 36C143 24 156 24 160 30C154 39 143 41 137 36Z"/>
+      <path class="mascot-body" d="M40 110C35 75 70 55 105 58C120 50 145 45 158 62C170 78 165 100 152 118C138 140 100 150 72 143C52 138 42 125 40 110Z"/>
+      <path d="M163 72Q186 88 197 126Q181 99 164 87"/>
+      <path d="M139 71Q145 64 151 71"/>
+      <path d="M146 85l5-4M153 87l5-4" stroke-width="3"/>
+      <path d="M66 92q9 5 5 15M90 80q9 5 5 15M80 112q9 5 5 15M106 100q9 5 5 15M56 118q7 4 4 11M128 110q8 4 4 13" stroke-width="3"/>
+      <path d="M88 144L86 160M86 160l-9 4M86 160l0 7M86 160l9 3"/>
+      <path d="M113 142L115 158M115 158l-8 5M115 158l1 8M115 158l9 3"/>
+    </svg>
+    <form id="start-form" autocomplete="off" novalidate>
+      <div class="input-box">
+        <input id="start-input" type="text" inputmode="url" placeholder="type a site to open" aria-label="address" spellcheck="false" autocapitalize="off">
+      </div>
+    </form>
+  </div>
+
+  <p id="status" hidden></p>
+  <iframe id="view" hidden title="proxied page"
+          sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals"></iframe>
+
+  <script src="/libcurl/index.js"></script>
+  <!-- scramjet.js defines globalThis.$scramjet, which controller.api.js destructures on load -->
+  <script src="/scramjet/scramjet.js"></script>
+  <script src="/controller/controller.api.js"></script>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const statusEl = $("#status");
+
+    function say(html) {
+      statusEl.innerHTML = html;
+      statusEl.hidden = false;
+    }
+
+    function fail(where, err) {
+      const detail = err && (err.stack || err.message) ? (err.stack || err.message) : String(err);
+      say(`<b>the proxy couldn't start</b><br>failed at: ${where}<code>${detail.replace(/</g, "&lt;")}</code>`);
+      $("#view").hidden = true;
+    }
+
+    function normalise(value) {
+      const v = value.trim();
+      if (!v) return null;
+      const withScheme = /^https?:\/\//i.test(v) ? v : "https://" + v;
+      try {
+        const u = new URL(withScheme);
+        if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+        if (!u.hostname.includes(".")) return null;
+        return u.toString();
+      } catch {
+        return null;
+      }
+    }
+
+    function openUrl(value) {
+      const target = normalise(value);
+      if (!target) {
+        say("<b>that's not an address</b><br>type a site address, like instagram.com");
+        return;
+      }
+      location.search = "?url=" + encodeURIComponent(target);
+    }
+
+    $("#start-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      openUrl($("#start-input").value);
+    });
+
+    $("#bar-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      openUrl($("#bar-input").value);
+    });
+
+    $("#reload").addEventListener("click", () => location.reload());
+
+    async function start(target) {
+      if (!navigator.serviceWorker) {
+        say("<b>your browser can't run the proxy</b><br>it has no service worker support, or you're in a private window that blocks it.");
+        return;
+      }
+
+      let controller;
+      try {
+        const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
+        const worker = navigator.serviceWorker.controller || registration.active;
+        if (!worker) throw new Error("service worker registered but not active");
+
+        const wisp = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/wisp/";
+        const transport = new LibcurlTransport.LibcurlClient({ wisp });
+
+        controller = new $scramjetController.Controller({ serviceworker: worker, transport });
+        await controller.wait();
+      } catch (err) {
+        fail("starting the proxy engine", err);
+        return;
+      }
+
+      try {
+        const frame = controller.createFrame($("#view"));
+        statusEl.hidden = true;
+        $("#view").hidden = false;
+        frame.go(target);
+      } catch (err) {
+        fail("opening the page", err);
+      }
+    }
+
+    const target = new URLSearchParams(location.search).get("url");
+    if (target) {
+      $("#bar").hidden = false;
+      $("#bar-input").value = target;
+      say("opening&nbsp;…");
+      start(target);
+    } else {
+      $("#start").hidden = false;
+      $("#start-input").focus();
+    }
+  </script>
+</body>
+</html>
