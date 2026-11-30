@@ -148,12 +148,26 @@
     const $ = (sel) => document.querySelector(sel);
     const panes = $("#panes"), statusEl = $("#status"), bar = $("#bar");
 
-    function say(html) { statusEl.innerHTML = html; statusEl.hidden = false; }
+    // built as text nodes rather than markup: the detail comes from an
+    // exception, which can carry whatever a page or the engine put in it
+    function say(heading, body, detail) {
+      const strong = document.createElement("b");
+      strong.textContent = heading;
+      const parts = [strong];
+      if (body) parts.push(document.createElement("br"), document.createTextNode(body));
+      if (detail) {
+        const block = document.createElement("code");
+        block.textContent = detail;
+        parts.push(block);
+      }
+      statusEl.replaceChildren(...parts);
+      statusEl.hidden = false;
+    }
+
     function clearSay() { statusEl.hidden = true; }
 
     function fail(where, err) {
-      const detail = (err && (err.stack || err.message)) || String(err);
-      say(`<b>the proxy couldn't start</b><br>failed at: ${where}<code>${detail.replace(/</g, "&lt;")}</code>`);
+      say("the proxy couldn't start", "failed at: " + where, (err && (err.stack || err.message)) || String(err));
     }
 
     function normalise(value) {
@@ -294,7 +308,7 @@
     $("#start-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const target = normalise($("#start-input").value);
-      if (!target) { say("<b>that's not an address</b><br>type a site address, like instagram.com"); return; }
+      if (!target) { say("that's not an address", "type a site address, like instagram.com"); return; }
       $("#start-input").value = "";
       open(active() || addTab(null), target);
     });

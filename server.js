@@ -15,6 +15,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 // config.wasmPath, config.injectPath), so the client needs no path overrides
 const libcurlPath = dirname(require.resolve("@mercuryworkshop/libcurl-transport"));
 
+// this is a public tunnel, so keep it to the web. private and loopback
+// addresses are already refused by default; without a port limit it would
+// also relay ssh, mail and game traffic for anyone who found it.
+wisp.options.port_whitelist = [80, 443];
+
 const app = express();
 app.use("/scramjet/", express.static(scramjetPath));
 app.use("/controller/", express.static(controllerPath));
