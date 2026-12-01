@@ -209,6 +209,54 @@
       return starting;
     }
 
+    /* keep pages that open other pages inside our own tab strip */
+
+    // inside a proxied page scramjet fakes location, so this comes back as the
+    // real address. anything still on our own origin is left to the browser.
+    function realUrl(inner, value) {
+      try {
+        const url = new URL(String(value || ""), inner.location.href);
+        if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+        if (url.origin === location.origin) return null;
+        return url.toString();
+      } catch { return null; }
+    }
+
+    function captureNewWindows(frame) {
+      try {
+        const Tap = globalThis.$scramjet && globalThis.$scramjet.Tap;
+        if (!Tap || !frame || !frame.hooks || !frame.hooks.init) return;
+
+        Tap.tap(frame.hooks.init.post, (context) => {
+          try {
+            const inner = context && context.window;
+            if (!inner || inner.$kiwitoolCaptured) return;
+            inner.$kiwitoolCaptured = true;
+
+            const nativeOpen = inner.open;
+            inner.open = function (url, name, features) {
+              const target = realUrl(inner, url);
+              if (target) {
+                addTab(target);
+                return null;
+              }
+              return nativeOpen.call(inner, url, name, features);
+            };
+
+            inner.document.addEventListener("click", (event) => {
+              const node = event.target;
+              const link = node && node.closest && node.closest('a[target="_blank"]');
+              if (!link) return;
+              const target = realUrl(inner, link.href);
+              if (!target) return;
+              event.preventDefault();
+              addTab(target);
+            }, true);
+          } catch {}
+        });
+      } catch {}
+    }
+
     /* tabs */
 
     const tabs = [];
@@ -253,6 +301,7 @@
           panes.append(frameEl);
           tab.iframe = frameEl;
           tab.frame = engineReady.createFrame(frameEl);
+          captureNewWindows(tab.frame);
         }
         tab.frame.go(target);
         draw();
